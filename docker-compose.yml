@@ -1,0 +1,74 @@
+services:
+  # Nginx web server
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: vanessanayls_nginx
+    ports:
+      - "8090:80"
+    volumes:
+      - ./src:/var/www/html:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - php
+    networks:
+      - vanessanayls_net
+    restart: unless-stopped
+
+  # PHP-FPM application
+  php:
+    build:
+      context: ./docker/php
+      dockerfile: Dockerfile
+    container_name: vanessanayls_php
+    volumes:
+      - ./src:/var/www/html
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - vanessanayls_net
+    restart: unless-stopped
+
+  # MySQL database
+  db:
+    image: mysql:8.4
+    container_name: vanessanayls_db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - vanessanayls_db:/var/lib/mysql
+    ports:
+      - "3307:3306"
+    networks:
+      - vanessanayls_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Adminer - DB management (disable in production!)
+  adminer:
+    image: adminer:4
+    container_name: vanessanayls_adminer
+    ports:
+      - "8082:8080"
+    depends_on:
+      - db
+    networks:
+      - vanessanayls_net
+    restart: unless-stopped
+
+networks:
+  vanessanayls_net:
+    driver: bridge
+
+volumes:
+  vanessanayls_db:
+    driver: local

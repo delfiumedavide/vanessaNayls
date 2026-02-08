@@ -1,0 +1,77 @@
+FROM php:8.3-fpm-alpine AS builder
+
+# Install build dependencies
+RUN apk add --no-cache \
+    git \
+    curl \
+    libpng-dev \
+    libxml2-dev \
+    zip \
+    unzip \
+    oniguruma-dev
+
+# Install PHP extensions
+RUN docker-php-ext-install \
+    pdo_mysql \
+    mbstring \
+    exif \
+    pcntl \
+    bcmath \
+    gd \
+    xml \
+    opcache
+
+# Install Composer
+COPY --from=composer:2.7 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /app
+
+# Copy only dependency files first (layer cache)
+COPY src/composer.json src/composer.lock ./
+
+# Install solo dipendenze di produzione (no --dev)
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+
+# Copy application source
+COPY src/ .
+
+# Optimize Laravel for production
+RUN php artisan config:cache && \
+    php artisan route:cache && \
+    php artisan view:cache
+
+# ---- Production image ----
+FROM php:8.3-fpm-alpine
+
+# Security: non-root user
+RUN addgroup -g 1000 appgroup && adduser -u 1000 -G appgroup -s /bin/sh -D appuser
+
+# Only runtime dependencies
+RUN apk add --no-cache \
+    libpng \
+    libxml2 \
+    oniguruma
+
+# PHP extensions
+RUN docker-php-ext-install \
+    pdo_mysql \
+    mbstring \
+    exif \
+    pcntl \
+    bcmath \
+    gd \
+    xml \
+    opcache
+
+# Secure PHP configuration
+COPY docker/php/php.prod.ini /usr/local/etc/php/conf.d/99-security.ini
+COPY docker/php/www.prod.conf /usr/local/etc/php-fpm.d/www.conf
+
+# Copy built application from builder
+COPY --from=builder --chown=appuser:appgroup /app /var/www/html
+
+WORKDIR /var/www/html
+
+USER appuser
+
+EXPOSE 9000

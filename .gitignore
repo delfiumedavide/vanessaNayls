@@ -1,0 +1,39 @@
+# Environment (NEVER committare!)
+.env
+.env.production
+*.env.local
+*.env.staging
+docker/ssl/
+
+# Dipendenze
+src/vendor/
+src/node_modules/
+
+# Build
+src/public/build/
+src/public/hot/
+
+# Laravel generated
+src/storage/logs/*
+src/storage/framework/cache/*
+src/storage/framework/sessions/*
+src/storage/framework/views/*
+src/bootstrap/cache/*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Docker
+docker/php/vendor/
+
+# Backup e log
+*.log
+*.bak
+*.sql
